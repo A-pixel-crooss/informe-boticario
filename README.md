@@ -38,3 +38,21 @@ Efecto en los indicadores:
 - **No recolectada (CEDI)**: no cuenta como tramitada.
 
 **Descargar anotaciones** baja la lista completa de anotaciones (.csv) para revisarla.
+
+## Publicar
+
+Página: https://a-pixel-crooss.github.io/informe-boticario/
+
+Después de **Descargar HTML para publicar**, súbelo con una de estas dos opciones:
+
+- **Desde la web:** en https://github.com/A-pixel-crooss/informe-boticario entra a *Add file → Upload files*, arrastra el `index.html` descargado y pulsa *Commit changes*.
+- **Desde esta carpeta:** reemplaza `index.html` por el descargado y ejecuta:
+  ```
+  git add index.html
+  git commit -m "Corte DD-mmm"
+  git push
+  ```
+
+La página se actualiza en 1 o 2 minutos. GitHub guarda cada corte en el historial (*Commits*), así que no hace falta guardar copias.
+
+Las bases (.csv / .xlsx) **no** se suben al repositorio: el archivo `.gitignore` las excluye.
