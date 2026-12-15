@@ -39,6 +39,30 @@ Efecto en los indicadores:
 
 **Descargar anotaciones** baja la lista completa de anotaciones (.csv) para revisarla.
 
+## Editar la trazabilidad desde el informe (versión interna)
+
+En la sección **Trazabilidad**, cada guía tiene el botón **Editar trazabilidad**. Para una guía que no aparece en la lista, usa **+ Anotar otra guía**.
+
+En el formulario se edita la clasificación, el motivo, la fecha manual, el tipo, el responsable, el detalle, la nota y si la guía afecta o no el indicador. El campo **Nuevo seguimiento** agrega una línea al final de la historia con la fecha de hoy.
+
+Lo que guardes queda en tu navegador. Para publicarlo, pulsa **Descargar HTML para publicar** y sube el archivo a GitHub.
+
+## Hoja de seguimiento del equipo
+
+El equipo actualiza la pestaña **Seguimiento** de la hoja de Google. Para traer esos cambios al informe:
+
+1. En la hoja: *Archivo → Descargar → Valores separados por comas (.csv)*, con la pestaña **Seguimiento** abierta.
+2. En `index.html` (abierto desde el computador): **Cargar base del día** con ese archivo. Solo cambian las anotaciones; la base de guías no se toca.
+3. **Descargar HTML para publicar**.
+
+La columna `Trazabilidad · detalle` reemplaza la historia completa de la guía. La columna `Anotación` (si se usa en una base) agrega texto al final.
+
+## Filtro por mes y herramientas
+
+- **Mes** y **Semana** (arriba a la derecha) filtran todo el informe. Las semanas van de lunes a domingo con la misma numeración de «Cumplimiento de la promesa por semana»; al elegir un mes solo aparecen sus semanas. *Imprimir / PDF* sale con el mes elegido. *Descargar HTML para publicar* siempre guarda todos los meses.
+- **Ocultar / Mostrar herramientas** pliega la barra amarilla de botones.
+- El encabezado y las pestañas quedan fijos al bajar por el informe.
+
 ## Publicar
 
 Página: https://a-pixel-crooss.github.io/informe-boticario/
