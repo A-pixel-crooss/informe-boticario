@@ -41,6 +41,7 @@ Agrega a la base que vas a cargar cualquiera de estas columnas. Solo se toman la
 
 Efecto en los indicadores:
 - **Espera cliente** y **Devolución**: no cuentan como servicio ni para el performance.
+- **Devolución** con *Fecha manual*: ya devuelta al cliente en esa fecha. Sin *Fecha manual*: en proceso de devolución.
 - **Entrega confirmada**: cuenta como entregada.
 - **No recolectada (CEDI)**: no cuenta como tramitada.
 

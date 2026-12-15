@@ -136,7 +136,7 @@ function vistas_() {
   seg.forEach(o => { if (o.Guia) eq[o.Guia] = o['Estado del seguimiento'] || 'Sin estado'; });
   const filas = m.ALL.slice().sort((a, b) => a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : a.g < b.g ? -1 : 1).map(x => {
     const k = x.notr ? 'bne' : x.esp ? 'esp' : x.dev ? 'dev' : x.sinIni ? 'sin' : '', s = m.semana(x.fecha);
-    const porque = { bne: 'No tramitada: ' + x.notr, esp: 'En espera del cliente: ' + x.esp, dev: 'En devolución: ' + x.dev, sin: 'Sin iniciar gestión: aún no tiene asignación ni recolección' }[k] || '';
+    const porque = { bne: 'No tramitada: ' + x.notr, esp: 'En espera del cliente: ' + x.esp, dev: x.devF ? 'Devuelta al cliente el ' + m.iso(x.devF).slice(0, 10) + ': ' + x.dev : 'En proceso de devolución: ' + x.dev, sin: 'Sin iniciar gestión: aún no tiene asignación ni recolección' }[k] || '';
     const pend = !x.f && x.res !== 'Cancelado', perf = k || !x.promised ? 'No aplica' : x.res === 'Cumple' ? 'A tiempo' : 'Fuera de tiempo';
     const res = k ? 'No cuenta' : x.entregado ? 'Entregada' : x.f ? 'Finalizada con novedad' : x.res === 'Cancelado' ? 'Cancelada' : /investig/i.test(x.res) ? 'Pendiente · en investigación' : x.res === 'Vencido' ? 'Pendiente · vencida' : 'Pendiente · en término';
     const c = sem[s] = sem[s] || { f: x.fecha, n: 0, si: 0, sin: 0, bne: 0, esp: 0, dev: 0, ent: 0, nov: 0, pen: 0, ok: 0, med: 0, seg: 0 };
@@ -200,14 +200,14 @@ const DELIV=/entregad|entrega sin|entredga|sin\s*nove|^ok\b/i;
 const RE_CC=/(^|[^a-z0-9])(c\.?\s?c\.?|centro\s+comercial)(\s|$)/i;
 const esCC=r=>r['Tipo canal']=='NL'||r['Centro comercial']=='Sí';
 let ANN={};
-const ESPERA_CLIENTE={},DEVOLUCION={},INVESTIGACION_MANUAL={},ENTREGA_MANUAL={},ENTREGA_CONFIRMADA={},NO_RECOLECTADAS={},NOVEDADES={};
+const ESPERA_CLIENTE={},DEVOLUCION={},DEVUELTA={},INVESTIGACION_MANUAL={},ENTREGA_MANUAL={},ENTREGA_CONFIRMADA={},NO_RECOLECTADAS={},NOVEDADES={};
 const normTxt=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function catOf(s){s=normTxt(s);if(!s)return undefined;if(/^(ninguna|ninguno|sin clasificacion|-|quitar)$/.test(s))return '';
   if(/espera/.test(s))return 'Espera cliente';if(/devol/.test(s))return 'Devolución';if(/recolect|cedi/.test(s))return 'No recolectada (CEDI)';
   if(/entrega/.test(s))return 'Entrega confirmada';if(/investig/.test(s))return 'Investigación manual';return null}
-function buildAnn(){[ESPERA_CLIENTE,DEVOLUCION,INVESTIGACION_MANUAL,ENTREGA_MANUAL,ENTREGA_CONFIRMADA,NO_RECOLECTADAS,NOVEDADES].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));
+function buildAnn(){[ESPERA_CLIENTE,DEVOLUCION,DEVUELTA,INVESTIGACION_MANUAL,ENTREGA_MANUAL,ENTREGA_CONFIRMADA,NO_RECOLECTADAS,NOVEDADES].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));
   Object.entries(ANN).forEach(([g,a])=>{const c=a.c||'',m=a.m||a.detalle||c;
-    if(c=='Espera cliente')ESPERA_CLIENTE[g]=m;else if(c=='Devolución')DEVOLUCION[g]=m;
+    if(c=='Espera cliente')ESPERA_CLIENTE[g]=m;else if(c=='Devolución'){DEVOLUCION[g]=m;if(a.fm)DEVUELTA[g]=a.fm}
     else if(c=='Entrega confirmada'){ENTREGA_CONFIRMADA[g]=m;if(a.fm)ENTREGA_MANUAL[g]=a.fm}
     else if(c=='No recolectada (CEDI)')NO_RECOLECTADAS[g]=m;else if(c=='Investigación manual'&&a.fm)INVESTIGACION_MANUAL[g]=a.fm;
     if(a.tipo||a.detalle){const n={tipo:a.tipo||c||'Anotación',detalle:a.detalle||'',responsable:a.responsable||'',registro:a.registro||''};if(a.noAfecta)n.noAfecta=true;if(a.nota)n.nota=a.nota;NOVEDADES[g]=n}})}
@@ -299,6 +299,8 @@ function model(){
     const estado=r.Estado||'';
     const postBne=!!bne&&['recolectado','en_bodega','asignado','por_distribuir','en_distribucion'].some(k=>{const d=pd(r[k]);return d&&d>bne});
     const esp=entregado?null:(ESPERA_CLIENTE[g]||null);const dev=entregado?null:(DEVOLUCION[g]||null);
+    /* Devolución con fecha (manual, o cierre de la plataforma como devolución) = ya devuelta al cliente; sin fecha = en proceso */
+    const devF=dev?(pd(DEVUELTA[g])||(/devol/i.test(nov+' '+desc)?f:null)):null;
     const notr=f?null:(NO_RECOLECTADAS[g]||((bne&&!postBne)||/bodega no entrega/i.test(estado)&&!postBne?'Bodega no entrega (estado final)':null));
     /* Guía creada que aún no inicia gestión (sin asignación, recolección, bodega ni distribución): no cuenta como tramitada */
     const sinIni=!f&&!notr&&!['asignado','recolectado','en_bodega','por_distribuir','en_distribucion','investigacion','bodega_no_entrega'].some(k=>r[k]);
@@ -321,7 +323,7 @@ function model(){
     const mov=conf?null:movOf(r,f,C,notr);
     const dm=r['Diferencia en metros al cierre'];const dmN=dm===''?null:+dm;
     const ref=pd(r.en_distribucion)||pd(r.por_distribuir)||pd(r.Fecha);
-    return {r,g,f,inv,bne,postBne,esp,dev,conf,cc:esCC(r),sinIni,cre:pd(r['Fecha de creacion']),st,cs,dl,res,tipo,entregado,man,cli,notr,estado,mov,dmN,imgs:+(r['Cantidad de Imagenes']||0),
+    return {r,g,f,inv,bne,postBne,esp,dev,devF,conf,cc:esCC(r),sinIni,cre:pd(r['Fecha de creacion']),st,cs,dl,res,tipo,entregado,man,cli,notr,estado,mov,dmN,imgs:+(r['Cantidad de Imagenes']||0),
       sameDay:!!(f&&ref&&key(f)===key(ref)),fecha:r.Fecha,mes:(r.Fecha||'').slice(0,7),ciudad:title(r.Ciudad||'Sin ciudad'),
       tot:(cs&&f)?Math.max(0,workMs(cs,fin)):null,hito:(st.d&&f)?fin-st.d:null,invStop,fin,
       ges:!!f,promised:!!f||res=='Vencido'}});

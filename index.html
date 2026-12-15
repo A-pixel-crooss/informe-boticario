@@ -299,6 +299,12 @@ dialog.ed::backdrop{background:rgba(0,0,0,.45)}
     <div class="card"><h3>Estado en plataforma</h3><div class="rows" id="est"></div></div>
   </div>
   <p class="note" style="margin-top:12px">Se cuenta como <b>entregado</b> el servicio con fecha en «finalizado» y novedad o descripción tipo Entregado, Sin novedad u Ok. Una guía en <b>investigación</b> sin una visita posterior finalizada queda tipificada como <b>novedad</b>.</p>
+  <h3 style="margin-top:20px">Devoluciones al cliente</h3>
+  <p class="note" id="devNote" style="margin:0 0 8px"></p>
+  <h4 style="margin:12px 0 6px">En proceso de devolución</h4>
+  <div class="tbl"><table id="tDev"></table></div>
+  <h4 style="margin:16px 0 6px">Registro de devoluciones realizadas</h4>
+  <div class="tbl"><table id="tDevR"></table></div>
   <h3 style="margin-top:20px">Guías con novedad abierta</h3>
   <div class="tbl"><table id="tNovAb"></table></div>
 </div></section>
@@ -353,7 +359,7 @@ dialog.ed::backdrop{background:rgba(0,0,0,.45)}
   <h3 id="edTit">Trazabilidad</h3>
   <p class="hint" id="edInfo"></p>
   <label>Clasificación (afecta indicadores)<select name="c"><option value="">Sin clasificación</option><option>Espera cliente</option><option>Devolución</option><option>Entrega confirmada</option><option>No recolectada (CEDI)</option><option>Investigación manual</option></select></label>
-  <label>Fecha manual (entrega / investigación)<input name="fm" type="datetime-local"></label>
+  <label>Fecha manual (entrega / investigación / devolución realizada)<input name="fm" type="datetime-local"></label>
   <label class="full">Motivo de la clasificación<input name="m" placeholder="Ej.: Dirección errada · en espera de corrección"></label>
   <label>Tipo de novedad<input name="tipo" placeholder="Ej.: Novedad · en espera del cliente"></label>
   <label>Responsable<input name="responsable" list="edResp" placeholder="Ej.: Cliente (CEDI)"></label>
@@ -394,19 +400,20 @@ const esCC=r=>r['Tipo canal']=='NL'||r['Centro comercial']=='Sí';
      Clasificación · Motivo clasificación · Fecha manual · Anotación (o «Trazabilidad · detalle») · Trazabilidad · tipo · Responsable · Fecha registro · No afecta indicador (Sí/No) · Nota
    Clasificación: Espera cliente | Devolución | Entrega confirmada | No recolectada (CEDI) | Investigación manual | Ninguna (quita la clasificación)
      Espera cliente / Devolución ........ no cuentan como servicio ni para el performance
+     Devolución con Fecha manual ........ ya devuelta al cliente en esa fecha; sin Fecha manual = en proceso de devolución
      Entrega confirmada ................. cuenta como entregada (Fecha manual = cierre si la base aún no lo tiene)
      No recolectada (CEDI) .............. no cuenta como tramitada
      Investigación manual ............... Fecha manual = fecha de investigación */
 const ANN0=JSON.parse(document.getElementById('annData').textContent||'{}');
 let ANN=JSON.parse(JSON.stringify(ANN0));
-const ESPERA_CLIENTE={},DEVOLUCION={},INVESTIGACION_MANUAL={},ENTREGA_MANUAL={},ENTREGA_CONFIRMADA={},NO_RECOLECTADAS={},NOVEDADES={};
+const ESPERA_CLIENTE={},DEVOLUCION={},DEVUELTA={},INVESTIGACION_MANUAL={},ENTREGA_MANUAL={},ENTREGA_CONFIRMADA={},NO_RECOLECTADAS={},NOVEDADES={};
 const normTxt=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 function catOf(s){s=normTxt(s);if(!s)return undefined;if(/^(ninguna|ninguno|sin clasificacion|-|quitar)$/.test(s))return '';
   if(/espera/.test(s))return 'Espera cliente';if(/devol/.test(s))return 'Devolución';if(/recolect|cedi/.test(s))return 'No recolectada (CEDI)';
   if(/entrega/.test(s))return 'Entrega confirmada';if(/investig/.test(s))return 'Investigación manual';return null}
-function buildAnn(){[ESPERA_CLIENTE,DEVOLUCION,INVESTIGACION_MANUAL,ENTREGA_MANUAL,ENTREGA_CONFIRMADA,NO_RECOLECTADAS,NOVEDADES].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));
+function buildAnn(){[ESPERA_CLIENTE,DEVOLUCION,DEVUELTA,INVESTIGACION_MANUAL,ENTREGA_MANUAL,ENTREGA_CONFIRMADA,NO_RECOLECTADAS,NOVEDADES].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));
   Object.entries(ANN).forEach(([g,a])=>{const c=a.c||'',m=a.m||a.detalle||c;
-    if(c=='Espera cliente')ESPERA_CLIENTE[g]=m;else if(c=='Devolución')DEVOLUCION[g]=m;
+    if(c=='Espera cliente')ESPERA_CLIENTE[g]=m;else if(c=='Devolución'){DEVOLUCION[g]=m;if(a.fm)DEVUELTA[g]=a.fm}
     else if(c=='Entrega confirmada'){ENTREGA_CONFIRMADA[g]=m;if(a.fm)ENTREGA_MANUAL[g]=a.fm}
     else if(c=='No recolectada (CEDI)')NO_RECOLECTADAS[g]=m;else if(c=='Investigación manual'&&a.fm)INVESTIGACION_MANUAL[g]=a.fm;
     if(a.tipo||a.detalle){const n={tipo:a.tipo||c||'Anotación',detalle:a.detalle||'',responsable:a.responsable||'',registro:a.registro||''};if(a.noAfecta)n.noAfecta=true;if(a.nota)n.nota=a.nota;NOVEDADES[g]=n}})}
@@ -552,6 +559,8 @@ function model(){
     const estado=r.Estado||'';
     const postBne=!!bne&&['recolectado','en_bodega','asignado','por_distribuir','en_distribucion'].some(k=>{const d=pd(r[k]);return d&&d>bne});
     const esp=entregado?null:(ESPERA_CLIENTE[g]||null);const dev=entregado?null:(DEVOLUCION[g]||null);
+    /* Devolución con fecha (manual, o cierre de la plataforma como devolución) = ya devuelta al cliente; sin fecha = en proceso */
+    const devF=dev?(pd(DEVUELTA[g])||(/devol/i.test(nov+' '+desc)?f:null)):null;
     const notr=f?null:(NO_RECOLECTADAS[g]||((bne&&!postBne)||/bodega no entrega/i.test(estado)&&!postBne?'Bodega no entrega (estado final)':null));
     /* Guía creada que aún no inicia gestión (sin asignación, recolección, bodega ni distribución): no cuenta como tramitada */
     const sinIni=!f&&!notr&&!['asignado','recolectado','en_bodega','por_distribuir','en_distribucion','investigacion','bodega_no_entrega'].some(k=>r[k]);
@@ -574,7 +583,7 @@ function model(){
     const mov=conf?null:movOf(r,f,C,notr);
     const dm=r['Diferencia en metros al cierre'];const dmN=dm===''?null:+dm;
     const ref=pd(r.en_distribucion)||pd(r.por_distribuir)||pd(r.Fecha);
-    return {r,g,f,inv,bne,postBne,esp,dev,conf,cc:esCC(r),sinIni,cre:pd(r['Fecha de creacion']),st,cs,dl,res,tipo,entregado,man,cli,notr,estado,mov,dmN,imgs:+(r['Cantidad de Imagenes']||0),
+    return {r,g,f,inv,bne,postBne,esp,dev,devF,conf,cc:esCC(r),sinIni,cre:pd(r['Fecha de creacion']),st,cs,dl,res,tipo,entregado,man,cli,notr,estado,mov,dmN,imgs:+(r['Cantidad de Imagenes']||0),
       sameDay:!!(f&&ref&&key(f)===key(ref)),fecha:r.Fecha,mes:(r.Fecha||'').slice(0,7),ciudad:title(r.Ciudad||'Sin ciudad'),
       tot:(cs&&f)?Math.max(0,workMs(cs,fin)):null,hito:(st.d&&f)?fin-st.d:null,invStop,fin,
       ges:!!f,promised:!!f||res=='Vencido'}});
@@ -662,6 +671,7 @@ function render(){
   $('nov').innerHTML=rows(cnt(D,x=>x.tipo),D.length||1);
   $('est').innerHTML=rows(cnt(D,x=>x.estado||'Sin estado'),D.length||1);
   const ab=D.filter(x=>!x.entregado&&(x.f||/Novedad/.test(x.tipo)));
+  renderDev();
   $('tNovAb').innerHTML='<thead><tr><th>Guía</th><th>Ciudad</th><th>Fecha</th><th>Tipificación</th><th>Último estado</th><th>Responsable</th></tr></thead><tbody>'+
     (ab.length?ab.map(x=>`<tr><td class="nw"><b>${esc(x.g)}</b></td><td>${esc(x.ciudad)}</td><td class="nw">${fday(x.fecha)}</td><td>${pill(x.tipo,x.f?'warn':'bad')}</td><td>${esc(x.f?(x.r['Descripcion de novedad']||x.r.Novedad):x.estado)}</td><td>${esc(x.man?x.man.responsable:'Por confirmar')}</td></tr>`).join(''):'<tr><td colspan="6">Sin novedades abiertas.</td></tr>')+'</tbody>';
 
@@ -767,7 +777,7 @@ function renderConcil(ALL,D,NT,ent,pend){const reg=RAW.length,gu=ALL.length,rep=
    <tr><td>Guías únicas</td><td class="n"><b>${gu}</b></td><td class="note">${reg-gu} registros corresponden a reintentos de ${retries.length} guías: ${retries.map(x=>x.g).join(', ')||'–'}</td></tr>
    <tr><td>Bodega no entrega (estado final)</td><td class="n"><b>${NT.length}</b></td><td class="note">${NT.map(x=>x.g).join(', ')||'–'} · no cuentan como tramitadas</td></tr>
    <tr><td>En espera de información del cliente</td><td class="n"><b>${M.ES.length}</b></td><td class="note">${M.ES.map(x=>x.g).join(', ')||'–'} · falta de información o dirección errada · no cuentan como servicios</td></tr>
-   <tr><td>En proceso de devolución</td><td class="n"><b>${M.DV.length}</b></td><td class="note">${M.DV.map(x=>x.g+' ('+x.dev.split(' · ')[0]+')').join(', ')||'–'} · no cuentan como servicios</td></tr>
+   ${[['En proceso de devolución',M.DV.filter(x=>!x.devF)],['Devueltas al cliente',M.DV.filter(x=>x.devF)]].map(([t,l])=>`<tr><td>${t}</td><td class="n"><b>${l.length}</b></td><td class="note">${l.map(x=>x.g+(x.devF?' ('+fday(key(x.devF))+')':' ('+esc(x.dev.split(' · ')[0])+')')).join(', ')||'–'} · no cuentan como servicios</td></tr>`).join('')}
    <tr><td>Creadas sin iniciar gestión</td><td class="n"><b>${M.SI.length}</b></td><td class="note">Guías creadas aún sin asignar ni recolectar (${[...new Set(M.SI.map(x=>x.fecha))].sort().map(fday).join(', ')||'–'}) · no cuentan como tramitadas</td></tr>
    <tr><td>Servicios tramitados</td><td class="n"><b>${D.length}</b></td><td class="note">Base de los indicadores</td></tr>
    <tr><td>Entregados</td><td class="n"><b>${ent.length}</b></td><td class="note">${D.filter(x=>x.f&&!x.entregado).length} finalizados con novedad</td></tr>
@@ -825,13 +835,22 @@ function renderBneDet(){const B=window.__B||[];const f=$('bFecha').value,r=$('bR
   $('tBne').innerHTML='<thead><tr><th>Guía</th><th>Ciudad</th><th>Creación en sistema</th><th>Bodega no entrega</th><th>Inicio nuevo proceso</th><th>Finalizado</th><th class="n">Tiempo de entrega</th><th>Cumplimiento</th><th>Resultado</th></tr></thead><tbody>'+
     (L.length?L.map(x=>{const t=bneRes(x);const re=x.postBne?x.st:null;return `<tr><td class="nw"><b>${esc(x.g)}</b></td><td>${esc(x.ciudad)}</td><td class="nw">${fdt(x.cre)}</td><td class="nw">${fdt(x.bne)}</td><td class="nw">${re?fdt(re.d)+' <span style="color:var(--muted);font-size:12px">'+esc(re.src.replace(' (tras BNE)',''))+'</span>':'–'}</td><td class="nw">${fdt(x.f)}</td><td class="n">${fdur(x.hito)}</td><td>${x.notr?pill('No aplica','na'):resPill(x.res)}</td><td>${pill(t,x.f?'ok':x.notr?'na':'warn')}</td></tr>`}).join(''):'<tr><td colspan="9">Sin guías para los filtros elegidos.</td></tr>')+'</tbody>';$('bneBox').scrollTop=0;fitAll()}
 
+/* Devoluciones: en proceso y ya devueltas al cliente, con su fecha */
+const fdev=x=>fday(key(x.devF))+'-'+x.devF.getFullYear();
+function renderDev(){const P=M.DV.filter(x=>!x.devF).sort((a,b)=>String(a.fecha).localeCompare(b.fecha)),R=M.DV.filter(x=>x.devF).sort((a,b)=>b.devF-a.devF);
+  $('devNote').innerHTML=`<b>${P.length}</b> en proceso de devolución · <b>${R.length}</b> ya ${R.length==1?'devuelta':'devueltas'} al cliente. No cuentan como servicios ni en el performance.`;
+  const w=x=>esc(x.r['Peso [Kg]']||'–'),a=x=>ANN[x.g]||{},mot=x=>esc(a(x).m||a(x).tipo||'–');
+  $('tDev').innerHTML='<thead><tr><th>Guía</th><th>Ciudad</th><th>Fecha de servicio</th><th class="n">Peso (kg)</th><th>Motivo</th><th>Responsable</th></tr></thead><tbody>'+
+    (P.map(x=>`<tr><td class="nw"><b>${esc(x.g)}</b></td><td>${esc(x.ciudad)}</td><td class="nw">${fday(x.fecha)}</td><td class="n">${w(x)}</td><td>${mot(x)}</td><td>${esc(a(x).responsable||'–')}</td></tr>`).join('')||'<tr><td colspan="6">Sin guías en proceso de devolución.</td></tr>')+'</tbody>';
+  $('tDevR').innerHTML='<thead><tr><th>Guía</th><th>Ciudad</th><th>Fecha de servicio</th><th>Fecha de devolución</th><th class="n">Peso (kg)</th><th>Motivo</th><th>Responsable</th><th>Detalle</th></tr></thead><tbody>'+
+    (R.map(x=>`<tr><td class="nw"><b>${esc(x.g)}</b></td><td>${esc(x.ciudad)}</td><td class="nw">${fday(x.fecha)}</td><td class="nw"><b>${fdev(x)}</b>${x.devF.getHours()||x.devF.getMinutes()?' '+p2(x.devF.getHours())+':'+p2(x.devF.getMinutes()):''}</td><td class="n">${w(x)}</td><td>${mot(x)}</td><td>${esc(a(x).responsable||'–')}</td><td style="min-width:260px">${esc(a(x).detalle||'–')}</td></tr>`).join('')||'<tr><td colspan="8">Sin devoluciones realizadas en el periodo.</td></tr>')+'</tbody>'}
 /* Trazabilidad: situación de cada guía con novedad */
-const sitOf=x=>x.dev?'En proceso de devolución':x.esp?'En espera de información del cliente':x.f?(x.entregado?'Entregada':'Finalizada con novedad'):x.notr?'Bodega no entrega (estado final)':x.esp?'En espera de información del cliente':x.inv?'Investigación abierta':'En curso';
+const sitOf=x=>x.dev?(x.devF?'Devuelta al cliente':'En proceso de devolución'):x.esp?'En espera de información del cliente':x.f?(x.entregado?'Entregada':'Finalizada con novedad'):x.notr?'Bodega no entrega (estado final)':x.esp?'En espera de información del cliente':x.inv?'Investigación abierta':'En curso';
 function autoTraz(x){const t=[];if(x.bne)t.push('Bodega no entrega');if(x.inv)t.push('Investigación');
   const fin=x.f?(x.entregado?'Entregado':'Finalizado con novedad'):x.notr?'Estado final':'En curso';
   return {tipo:t.join(' + ')+' → '+fin,detalle:'Registro automático a partir de los hitos de la plataforma.'+(x.bne&&x.postBne?' El CEDI no entregó la mercancía en el primer intento; «Bodega no entrega» cerró esa gestión y el tiempo se cuenta desde la nueva recolección, bodega o asignación.':x.bne?' «Bodega no entrega» es el estado final de gestión de la guía.':''),responsable:x.bne?'Cliente (CEDI)':'Por confirmar',auto:true}}
 function renderTraz(ALL){const L=ALL.filter(x=>x.man||x.bne||x.inv).map(x=>({x,n:x.man||autoTraz(x),s:sitOf(x)}));
-  const ord={'Investigación abierta':0,'En proceso de devolución':1,'En espera de información del cliente':1.5,'En curso':2,'Finalizada con novedad':3,'Bodega no entrega (estado final)':4,'Entregada':5};
+  const ord={'Investigación abierta':0,'En proceso de devolución':1,'En espera de información del cliente':1.5,'En curso':2,'Devuelta al cliente':2.5,'Finalizada con novedad':3,'Bodega no entrega (estado final)':4,'Entregada':5};
   L.sort((a,b)=>ord[a.s]-ord[b.s]||String(b.x.fecha).localeCompare(a.x.fecha));window.__T=L;
   const keep=(id,opts)=>{const v=$(id).value;$(id).innerHTML=opts.map(([k,l])=>`<option value="${esc(k)}"${k==v?' selected':''}>${esc(l)}</option>`).join('')};
   const sits=Object.keys(ord).filter(k=>L.some(t=>t.s==k));
@@ -847,11 +866,11 @@ function trazChips(){const L=window.__T||[],v=$('fTraz').value;
 function renderTrazList(){trazChips();const L=window.__T||[];const s=$('fTraz').value,e=$('fTrazEst').value,t=$('fTrazTipo').value,g=$('fTrazG').value.trim();
   const F=L.filter(o=>(!s||o.s==s)&&(!e||(o.x.estado||'Sin estado')==e)&&(!t||(t=='bne'?o.x.bne:o.x.inv))&&(!g||o.x.g.includes(g)));
   $('trazNote').textContent=F.length+' de '+L.length+' guías con novedad.';$('traz').scrollTop=0;
-  const cls=o=>o.s=='Entregada'?'ok':o.s=='Investigación abierta'?'bad':o.s.startsWith('Bodega')?'na':'warn';
+  const cls=o=>o.s=='Entregada'?'ok':o.s=='Investigación abierta'?'bad':/^(Bodega|Devuelta)/.test(o.s)?'na':'warn';
   $('traz').innerHTML=F.map(o=>{const {x,n}=o,r=x.r;const hs=MILES.filter(([k])=>r[k]).map(([k,l])=>({k,l,d:pd(r[k])})).sort((a,b)=>a.d-b.d);
-    return `<details class="tz${o.s=='Investigación abierta'?' open-case':''}"><summary><span class="tz-g">Guía ${esc(x.g)}</span>${pill(o.s,cls(o))}<span class="note">${esc(n.tipo)} · ${esc(x.ciudad)} · ${fday(x.fecha)} · ${esc(n.responsable)}</span></summary>
+    return `<details class="tz${o.s=='Investigación abierta'?' open-case':''}"><summary><span class="tz-g">Guía ${esc(x.g)}</span>${pill(o.s,cls(o))}<span class="note">${esc(n.tipo)} · ${esc(x.ciudad)} · ${fday(x.fecha)} · ${esc(n.responsable)}${x.devF?' · devuelta el '+fdev(x):''}</span></summary>
     <p class="tz-d">${esc(n.detalle)}</p><ul class="tl">${hs.map(h=>`<li><b>${h.l}</b>${fdt(h.d)}</li>`).join('')}</ul>
-    <div class="tz-f"><span>Estado en plataforma: <b>${esc(x.estado)}</b></span><span>Impacto en indicador: <b>${x.notr?'No tramitada (estado final)':x.dev?'No cuenta (en proceso de devolución)':x.esp?'No cuenta (en espera de información del cliente)':x.cli?'No afecta (causa del cliente)':x.f?x.res:'Pendiente'}</b></span>${n.nota?`<span>${esc(n.nota)}</span>`:''}${n.registro?`<span class="int">Registro: ${fday(n.registro)}</span>`:''}</div><div class="tz-ed int"><button type="button" class="btn ghost" data-ed="${esc(x.g)}">Editar trazabilidad</button></div></details>`}).join('')||'<p class="note">Sin guías para los filtros elegidos.</p>';if(!CLIENT)$('traz').querySelectorAll('[data-ed]').forEach(b=>b.onclick=e=>{e.preventDefault();openEd(b.dataset.ed)});fitAll()}
+    <div class="tz-f"><span>Estado en plataforma: <b>${esc(x.estado)}</b></span><span>Impacto en indicador: <b>${x.notr?'No tramitada (estado final)':x.devF?'No cuenta (devuelta al cliente el '+fdev(x)+')':x.dev?'No cuenta (en proceso de devolución)':x.esp?'No cuenta (en espera de información del cliente)':x.cli?'No afecta (causa del cliente)':x.f?x.res:'Pendiente'}</b></span>${n.nota?`<span>${esc(n.nota)}</span>`:''}${n.registro?`<span class="int">Registro: ${fday(n.registro)}</span>`:''}</div><div class="tz-ed int"><button type="button" class="btn ghost" data-ed="${esc(x.g)}">Editar trazabilidad</button></div></details>`}).join('')||'<p class="note">Sin guías para los filtros elegidos.</p>';if(!CLIENT)$('traz').querySelectorAll('[data-ed]').forEach(b=>b.onclick=e=>{e.preventDefault();openEd(b.dataset.ed)});fitAll()}
 /* ===== Editor de trazabilidad ===== */
 let ED='';
 const toLocal=s=>{const d=pd(s);return d?key(d)+'T'+p2(d.getHours())+':'+p2(d.getMinutes()):''};
@@ -888,7 +907,7 @@ function renderLect(o){const {D,NT,ent,prom,cum,pend,abiertas,avgTot,mvOpen,trk,
     worst?`Ciudad con menor cumplimiento: <b>${esc(worst.c)}</b> (${pct(worst.ok,worst.pr)}).`:'',
     abiertas.length?`<b>${abiertas.length}</b> guías con novedad abierta: ${abiertas.map(x=>x.g).join(', ')}.`:'Sin novedades abiertas.',
     mvOpen.length?`<b>${mvOpen.length}</b> guías superan 3 días hábiles sin movimiento: ${mvOpen.map(x=>x.g).join(', ')}.`:'',
-    M.DV.length?`${M.DV.length} guías en proceso de devolución por dirección de otra transportadora (${M.DV.map(x=>x.g).join(', ')}); no cuentan como servicios.`:'',
+    ...[[M.DV.filter(x=>!x.devF),'en proceso de devolución'],[M.DV.filter(x=>x.devF),'ya devueltas al cliente']].map(([l,t])=>l.length?`${l.length} ${l.length==1?'guía':'guías'} ${l.length==1?t.replace('devueltas','devuelta'):t} (${l.map(x=>x.g+(x.devF?', '+fday(key(x.devF)):'')).join('; ')}); no cuentan como servicios.`:''),
     M.ES.length?`${M.ES.length} guías con novedad por falta de información o dirección errada, reportadas al cliente y en espera (${M.ES.map(x=>x.g).join(', ')}); no cuentan como servicios.`:'',
     NT.length?`${NT.length} guías quedaron en «Bodega no entrega» como estado final (el CEDI no entregó la mercancía); no cuentan como tramitadas.`:''
   ].filter(Boolean);$('lect').innerHTML=li.map(s=>`<li>${s}</li>`).join('')}
