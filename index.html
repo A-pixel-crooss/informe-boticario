@@ -848,10 +848,11 @@ function renderDev(){const P=M.DV.filter(x=>!x.devF).sort((a,b)=>String(a.fecha)
 const sitOf=x=>x.dev?(x.devF?'Devuelta al cliente':'En proceso de devolución'):x.esp?'En espera de información del cliente':x.f?(x.entregado?'Entregada':'Finalizada con novedad'):x.notr?'Bodega no entrega (estado final)':x.esp?'En espera de información del cliente':x.inv?'Investigación abierta':'En curso';
 function autoTraz(x){const t=[];if(x.bne)t.push('Bodega no entrega');if(x.inv)t.push('Investigación');
   const fin=x.f?(x.entregado?'Entregado':'Finalizado con novedad'):x.notr?'Estado final':'En curso';
+  if(!t.length)return {tipo:x.f&&!x.entregado?'Novedad → '+fin:fin,detalle:x.f&&!x.entregado?'Cierre en plataforma: '+[x.r.Novedad,x.r['Descripcion de novedad']].filter(Boolean).join(' · ')+'.':'Sin novedades registradas.',responsable:x.f&&x.entregado?'':'Por confirmar',auto:true};
   return {tipo:t.join(' + ')+' → '+fin,detalle:'Registro automático a partir de los hitos de la plataforma.'+(x.bne&&x.postBne?' El CEDI no entregó la mercancía en el primer intento; «Bodega no entrega» cerró esa gestión y el tiempo se cuenta desde la nueva recolección, bodega o asignación.':x.bne?' «Bodega no entrega» es el estado final de gestión de la guía.':''),responsable:x.bne?'Cliente (CEDI)':'Por confirmar',auto:true}}
-function renderTraz(ALL){const L=ALL.filter(x=>x.man||x.bne||x.inv).map(x=>({x,n:x.man||autoTraz(x),s:sitOf(x)}));
+function renderTraz(ALL){const L=ALL.filter(x=>x.man||x.bne||x.inv||x.dev||x.esp).map(x=>({x,n:x.man||autoTraz(x),s:sitOf(x)}));
   const ord={'Investigación abierta':0,'En proceso de devolución':1,'En espera de información del cliente':1.5,'En curso':2,'Devuelta al cliente':2.5,'Finalizada con novedad':3,'Bodega no entrega (estado final)':4,'Entregada':5};
-  L.sort((a,b)=>ord[a.s]-ord[b.s]||String(b.x.fecha).localeCompare(a.x.fecha));window.__T=L;
+  L.sort((a,b)=>ord[a.s]-ord[b.s]||String(b.x.fecha).localeCompare(a.x.fecha));window.__T=L;window.__TA=ALL;
   const keep=(id,opts)=>{const v=$(id).value;$(id).innerHTML=opts.map(([k,l])=>`<option value="${esc(k)}"${k==v?' selected':''}>${esc(l)}</option>`).join('')};
   const sits=Object.keys(ord).filter(k=>L.some(t=>t.s==k));
   keep('fTraz',[['','Todos los estados ('+L.length+')'],...sits.map(k=>[k,k+' ('+L.filter(t=>t.s==k).length+')'])]);
@@ -863,12 +864,17 @@ function trazChips(){const L=window.__T||[],v=$('fTraz').value;
   $('trazChips').innerHTML='<span class="flab">Estado:</span>'+[['','Todos',L.length],...(window.__TS||[]).map(k=>[k,k,L.filter(t=>t.s==k).length])]
     .map(([k,l,n])=>`<button type="button" class="chip" data-v="${esc(k)}" aria-pressed="${k==v}">${esc(l)}<b>${n}</b></button>`).join('');
   $('trazChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{$('fTraz').value=b.dataset.v;renderTrazList()})}
-function renderTrazList(){trazChips();const L=window.__T||[];const s=$('fTraz').value,e=$('fTrazEst').value,t=$('fTrazTipo').value,g=$('fTrazG').value.trim();
+function renderTrazList(){trazChips();const L=window.__T||[];const s=$('fTraz').value,e=$('fTrazEst').value,t=$('fTrazTipo').value,g=$('fTrazG').value.replace(/\D/g,'');
   const F=L.filter(o=>(!s||o.s==s)&&(!e||(o.x.estado||'Sin estado')==e)&&(!t||(t=='bne'?o.x.bne:o.x.inv))&&(!g||o.x.g.includes(g)));
-  $('trazNote').textContent=F.length+' de '+L.length+' guías con novedad.';$('traz').scrollTop=0;
+  let nota=F.length+' de '+L.length+' guías con novedad.';
+  /* El buscador encuentra cualquier guía del periodo, aunque no esté en la lista de novedades o la oculten los filtros */
+  if(g.length>=5&&!F.length){(window.__TA||[]).filter(x=>x.g.includes(g)).slice(0,20).forEach(x=>F.push({x,n:x.man||autoTraz(x),s:sitOf(x)}));
+    nota=F.length?(F.some(o=>L.some(l=>l.x.g==o.x.g))?'Guía encontrada fuera de los filtros elegidos.':'Guía encontrada; aún no tiene seguimiento registrado.')
+      :RAW.some(r=>String(r.Guia).includes(g))?'La guía está en la base, pero en otro periodo: elija «Todos los meses» y «Todas las semanas».':'La guía no está en la base cargada.'}
+  $('trazNote').textContent=nota;$('traz').scrollTop=0;
   const cls=o=>o.s=='Entregada'?'ok':o.s=='Investigación abierta'?'bad':/^(Bodega|Devuelta)/.test(o.s)?'na':'warn';
   $('traz').innerHTML=F.map(o=>{const {x,n}=o,r=x.r;const hs=MILES.filter(([k])=>r[k]).map(([k,l])=>({k,l,d:pd(r[k])})).sort((a,b)=>a.d-b.d);
-    return `<details class="tz${o.s=='Investigación abierta'?' open-case':''}"><summary><span class="tz-g">Guía ${esc(x.g)}</span>${pill(o.s,cls(o))}<span class="note">${esc(n.tipo)} · ${esc(x.ciudad)} · ${fday(x.fecha)} · ${esc(n.responsable)}${x.devF?' · devuelta el '+fdev(x):''}</span></summary>
+    return `<details class="tz${o.s=='Investigación abierta'?' open-case':''}"><summary><span class="tz-g">Guía ${esc(x.g)}</span>${pill(o.s,cls(o))}<span class="note">${esc(n.tipo)} · ${esc(x.ciudad)} · ${fday(x.fecha)}${n.responsable?' · '+esc(n.responsable):''}${x.devF?' · devuelta el '+fdev(x):''}</span></summary>
     <p class="tz-d">${esc(n.detalle)}</p><ul class="tl">${hs.map(h=>`<li><b>${h.l}</b>${fdt(h.d)}</li>`).join('')}</ul>
     <div class="tz-f"><span>Estado en plataforma: <b>${esc(x.estado)}</b></span><span>Impacto en indicador: <b>${x.notr?'No tramitada (estado final)':x.devF?'No cuenta (devuelta al cliente el '+fdev(x)+')':x.dev?'No cuenta (en proceso de devolución)':x.esp?'No cuenta (en espera de información del cliente)':x.cli?'No afecta (causa del cliente)':x.f?x.res:'Pendiente'}</b></span>${n.nota?`<span>${esc(n.nota)}</span>`:''}${n.registro?`<span class="int">Registro: ${fday(n.registro)}</span>`:''}</div><div class="tz-ed int"><button type="button" class="btn ghost" data-ed="${esc(x.g)}">Editar trazabilidad</button></div></details>`}).join('')||'<p class="note">Sin guías para los filtros elegidos.</p>';if(!CLIENT)$('traz').querySelectorAll('[data-ed]').forEach(b=>b.onclick=e=>{e.preventDefault();openEd(b.dataset.ed)});fitAll()}
 /* ===== Editor de trazabilidad ===== */
