@@ -33,7 +33,7 @@ Agrega a la base que vas a cargar cualquiera de estas columnas. Solo se toman la
 
 | Columna | Qué hace |
 |---|---|
-| **Clasificación** | `Espera cliente` · `Devolución` · `Entrega confirmada` · `No recolectada (CEDI)` · `Investigación manual` · `Ninguna` (quita la clasificación) |
+| **Clasificación** | `No contar` · `Espera cliente` · `Devolución` · `Entrega confirmada` · `No recolectada (CEDI)` · `Investigación manual` · `Ninguna` (quita la clasificación) |
 | **Anotación** | Texto de seguimiento. Se **suma** a la historia de la guía. |
 | Motivo clasificación | Texto corto que acompaña la clasificación |
 | Fecha manual | Entrega confirmada sin cierre en la base: fecha de entrega. Investigación manual: fecha de investigación. |
@@ -44,6 +44,7 @@ Efecto en los indicadores:
 - **Devolución** con *Fecha manual*: ya devuelta al cliente en esa fecha. Sin *Fecha manual*: en proceso de devolución.
 - **Entrega confirmada**: cuenta como entregada.
 - **No recolectada (CEDI)**: no cuenta como tramitada.
+- **No contar**: la operación excluye la guía del informe, con su motivo. También se logra poniendo `No` en «¿Cuenta en el informe?» de la pestaña **Detalle informe** (y `Sí` para volver a contarla).
 
 **Descargar anotaciones** baja la lista completa de anotaciones (.csv) para revisarla.
 
