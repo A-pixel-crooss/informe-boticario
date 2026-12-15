@@ -8,17 +8,24 @@ Un solo archivo: `index.html`. No se hacen copias.
 | Publicado en GitHub Pages (web) | **Cliente**: sin botones internos |
 | En el computador, agregando `#cliente` al final de la dirección | Vista previa de la versión cliente |
 
+## Conexión con la hoja de Google
+
+La hoja **Seguimiento Boticario** es la fuente de datos del informe:
+
+- **Hoja → informe:** al abrir o recargar el informe se ve lo último de la hoja (y cada 5 minutos si está abierto). No hay que volver a publicar.
+- **Informe → hoja:** lo que se edita o carga en `index.html` abierto desde el computador se escribe en la hoja. Pide la clave de edición una sola vez por navegador: está en la hoja, menú *Informe Boticario → Ver clave de edición*.
+- La página publicada solo lee.
+- Si no hay conexión, los cambios quedan guardados en ese navegador y se reintentan (botón **Sincronizar con la hoja**). La página muestra entonces la copia incluida en `index.html`.
+
+No cambies los nombres de las pestañas `Base` y `Seguimiento` ni los de sus columnas, y no edites `Base` a mano. El código de la conexión está en `hoja/Codigo.gs` (en la hoja: *Extensiones → Apps Script*). Si se modifica allí, hay que ir a *Implementar → Administrar las implementaciones → Editar → Nueva versión* para conservar la misma dirección.
+
 ## Actualizar para cada reunión
 
 1. Descarga de la plataforma la base de **los días que faltan** (.csv o .xlsx).
-2. *(Opcional)* Agrega columnas de anotación a esa base (ver abajo).
-3. Abre `index.html` con doble clic y pulsa **Cargar base del día**, o arrastra el archivo a la zona punteada.
-   - Deja marcado **Conservar periodos anteriores**: se reemplazan solo las fechas que trae el archivo y el resto (por ejemplo, octubre) se conserva.
-   - Puedes cargar varios archivos seguidos.
-4. Revisa el informe y pulsa **Descargar HTML para publicar**. Se descarga un `index.html` nuevo con toda la base y las anotaciones adentro.
-5. Reemplaza el `index.html` de esta carpeta (y en GitHub) por el descargado.
+2. Abre `index.html` con doble clic y pulsa **Cargar base del día**. Deja marcado **Conservar periodos anteriores**: solo se reemplazan las fechas que trae el archivo.
+3. Espera el mensaje **Sincronizado con la hoja**. La página pública ya muestra el corte nuevo al recargarla.
 
-> **No pegues la data a mano dentro del HTML.** Siempre usa *Cargar base* y luego *Descargar HTML para publicar*.
+El informe agrega a `Seguimiento` las guías del corte que necesitan gestión. El nombre y la dirección del cliente no se guardan.
 
 ## Anotaciones (se guardan por guía; una base nueva no las borra)
 
@@ -45,17 +52,11 @@ En la sección **Trazabilidad**, cada guía tiene el botón **Editar trazabilida
 
 En el formulario se edita la clasificación, el motivo, la fecha manual, el tipo, el responsable, el detalle, la nota y si la guía afecta o no el indicador. El campo **Nuevo seguimiento** agrega una línea al final de la historia con la fecha de hoy.
 
-Lo que guardes queda en tu navegador. Para publicarlo, pulsa **Descargar HTML para publicar** y sube el archivo a GitHub.
+Lo que guardes se envía a la hoja y se ve en la página publicada al recargarla.
 
 ## Hoja de seguimiento del equipo
 
-El equipo actualiza la pestaña **Seguimiento** de la hoja de Google. Para traer esos cambios al informe:
-
-1. En la hoja: *Archivo → Descargar → Valores separados por comas (.csv)*, con la pestaña **Seguimiento** abierta.
-2. En `index.html` (abierto desde el computador): **Cargar base del día** con ese archivo. Solo cambian las anotaciones; la base de guías no se toca.
-3. **Descargar HTML para publicar**.
-
-La columna `Trazabilidad · detalle` reemplaza la historia completa de la guía. La columna `Anotación` (si se usa en una base) agrega texto al final.
+El equipo edita las columnas amarillas de la pestaña **Seguimiento**. Las de encabezado azul salen en el informe; las de encabezado café son control interno. `Trazabilidad · detalle` es la historia completa de la guía.
 
 ## Filtro por mes y herramientas
 
@@ -63,7 +64,7 @@ La columna `Trazabilidad · detalle` reemplaza la historia completa de la guía.
 - **Ocultar / Mostrar herramientas** pliega la barra amarilla de botones.
 - El encabezado y las pestañas quedan fijos al bajar por el informe.
 
-## Publicar
+## Publicar (solo si cambia el diseño o para renovar la copia de respaldo)
 
 Página: https://a-pixel-crooss.github.io/informe-boticario/
 
