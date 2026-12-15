@@ -49,9 +49,9 @@ Efecto en los indicadores:
 
 ## Editar la trazabilidad desde el informe (versión interna)
 
-En la sección **Trazabilidad**, cada guía tiene el botón **Editar trazabilidad**. Para una guía que no aparece en la lista, usa **+ Anotar otra guía**.
+En la sección **Trazabilidad**, cada guía tiene el botón **Cambiar estado** (también está en las tablas de devoluciones). Para ir directo a una guía, usa **Cambiar el estado de una guía**. El formulario pregunta el estado, el motivo, la fecha (si aplica) y el responsable; el tipo, la historia, la fecha de registro y el «Estado del seguimiento» de la hoja se llenan solos.
 
-En el formulario se edita la clasificación, el motivo, la fecha manual, el tipo, el responsable, el detalle, la nota y si la guía afecta o no el indicador. El campo **Nuevo seguimiento** agrega una línea al final de la historia con la fecha de hoy.
+Los motivos y responsables más usados están en lista; con «Otro» se escribe uno distinto. El **Comentario** agrega una línea a la historia con la fecha de hoy. Antes de guardar, el formulario muestra cómo queda la guía y si cuenta en los indicadores. Los motivos de cada lista se cambian en `MOTIVOS`, dentro de `index.html`.
 
 Lo que guardes se envía a la hoja y se ve en la página publicada al recargarla.
 

@@ -97,6 +97,7 @@ function escribirAnn_(ann) {
     const a = ann[k] || {}; let f = fila[k];
     if (!f) { if (!ann[k]) return; f = fin++; crecer_(t.h, f); fila[k] = f; t.h.getRange(f, g + 1).setNumberFormat('@').setValue(k); poner_(t, f, 'Estado del seguimiento', 'Pendiente'); poner_(t, f, 'Por qué está aquí', 'Anotada desde el informe'); }
     COLS_ANN.forEach(c => poner_(t, f, c, a[c] || ''));
+    const eq = a['Estado del seguimiento']; if (['Pendiente','En gestión','Esperando cliente','Cerrado'].indexOf(eq) >= 0) poner_(t, f, 'Estado del seguimiento', eq);
   });
   return Object.keys(ann).length;
 }
