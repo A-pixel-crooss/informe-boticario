@@ -58,6 +58,13 @@ Lo que guardes se envía a la hoja y se ve en la página publicada al recargarla
 
 El equipo edita las columnas amarillas de la pestaña **Seguimiento**. Las de encabezado azul salen en el informe; las de encabezado café son control interno. `Trazabilidad · detalle` es la historia completa de la guía.
 
+### Qué cuenta en el informe y qué no
+
+- **Cuadre por semana**: por cada corte, cuántas guías hay en la base, cuántas cuentan en el informe y por qué no cuentan las demás.
+- **Detalle informe**: una fila por guía, con `¿Cuenta en el informe?`, el motivo, el resultado y el performance.
+
+Se calculan solas al editar `Seguimiento` y al guardar o cargar desde el informe (o con *Informe Boticario → Actualizar detalle y cuadre*). Usan las mismas reglas de `index.html`: si cambian, ejecuta `python hoja/generar_codigo.py` y vuelve a pegar `hoja/Codigo.gs` en Apps Script.
+
 ## Filtro por mes y herramientas
 
 - **Mes** y **Semana** (arriba a la derecha) filtran todo el informe. Las semanas van de lunes a domingo con la misma numeración de «Cumplimiento de la promesa por semana»; al elegir un mes solo aparecen sus semanas. *Imprimir / PDF* sale con el mes elegido. *Descargar HTML para publicar* siempre guarda todos los meses.
